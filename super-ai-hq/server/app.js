@@ -103,9 +103,9 @@ async function route(request, env) {
     case "POST /api/chat":
       return chat(request, env);
     case "POST /api/research": {
-      const { question } = await readJson(request);
+      const { question, plan } = await readJson(request);
       if (typeof question !== "string" || !question.trim()) throw new AppError("bad_request", "Nothing to search for.", { status: 400 });
-      return json(await research(env, question.trim()));
+      return json(await research(env, question.trim(), plan || {}));
     }
   }
   throw new AppError("not_found", "No such API address.", { status: 404 });

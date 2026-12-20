@@ -3,14 +3,16 @@
 //
 // This list is curated by hand because Cloudflare retires models and reserves
 // some for paid plans. Checked against its docs on 2026-12-20.
+// Thinking is off for Qwen: in a live debate it took 105 seconds and most of the
+// day's cost. GLM is cheap but thinks at length, so it gets more room to finish.
 // `neurons` = [input, output] cost per million tokens, used for the estimate in Usage.
 
 import { AppError } from "../http.js";
 
 const MODELS = [
   { id: "@cf/openai/gpt-oss-120b", name: "gpt-oss-120b", maker: "OpenAI", contextLength: 128_000, neurons: [31818, 68182], note: "OpenAI's open-weight model. Not ChatGPT.", options: { reasoning_effort: "low" } },
-  { id: "@cf/qwen/qwen3.8-27b", name: "Qwen 3.8 27B", maker: "Qwen", contextLength: 262_144, neurons: [40909, 290909], note: null, options: { reasoning_effort: "low" } },
-  { id: "@cf/zai-org/glm-4.7-flash", name: "GLM 4.7 Flash", maker: "Z.ai", contextLength: 131_072, neurons: [5500, 36400], note: null },
+  { id: "@cf/qwen/qwen3.8-27b", name: "Qwen 3.8 27B", maker: "Qwen", contextLength: 262_144, neurons: [40909, 290909], note: null, options: { chat_template_kwargs: { enable_thinking: false } } },
+  { id: "@cf/zai-org/glm-4.7-flash", name: "GLM 4.7 Flash", maker: "Z.ai", contextLength: 131_072, neurons: [5500, 36400], note: null, minTokens: 4096 },
   { id: "@cf/google/gemma-4-26b-a4b-it", name: "Gemma 4 26B", maker: "Google", contextLength: 256_000, neurons: [9091, 27273], note: "Google's open-weight model. Not Gemini." },
   { id: "@cf/openai/gpt-oss-20b", name: "gpt-oss-20b", maker: "OpenAI", contextLength: 128_000, neurons: [18182, 27273], note: "OpenAI's smaller open-weight model. Not ChatGPT.", options: { reasoning_effort: "low" } },
   { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", name: "Mistral Small 3.1", maker: "Mistral", contextLength: 128_000, neurons: [31876, 50488], note: null },
@@ -39,7 +41,7 @@ export default {
 
   async connect() {
     return {
-      models: MODELS.map(({ options, ...model }) => model),
+      models: MODELS.map(({ options, minTokens, ...model }) => model),
       usage: { limitNeurons: DAILY_NEURONS },
       verified: false, // Cloudflare offers no free "is it working" check; the first answer proves it.
     };
@@ -53,7 +55,7 @@ export default {
     const known = MODELS.find((m) => m.id === model);
     if (!known) throw new AppError("model_gone", "That Cloudflare model is not on this app's free list.", { status: 404 });
     try {
-      const result = await env.AI.run(model, { messages, stream: true, max_tokens: maxTokens, ...known.options });
+      const result = await env.AI.run(model, { messages, stream: true, max_tokens: Math.max(maxTokens, known.minTokens || 0), ...known.options });
       const body = result instanceof Response ? result.body : result;
       if (!(body instanceof ReadableStream)) throw new Error("no stream returned");
       return body;

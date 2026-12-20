@@ -2,7 +2,7 @@
 // It knows nothing about the screen or the network: `ask` and `search` are
 // passed in, which is also how the tests drive it.
 
-import { answerMessages, critiqueMessages, finalMessages, historyMessages } from "./prompts.js";
+import { answerMessages, critiqueMessages, finalMessages, historyMessages, readPlan, searchMessages } from "./prompts.js";
 
 export const MODES = {
   ask: { label: "Ask", hint: "One model answers.", multi: false },
@@ -11,11 +11,12 @@ export const MODES = {
   debate: { label: "Debate", hint: "Models answer, criticize each other, then one final answer is written.", multi: true },
 };
 
-// How many model requests a run will use, per model. The writer adds one more.
-export function planRequests(mode, seatCount) {
-  if (mode === "ask") return 1;
+// How many model requests a run will use. Planning the search and writing the
+// final answer each add one, both done by the writer.
+export function planRequests(mode, seatCount, research = false) {
   const perSeat = mode === "debate" ? 2 : 1;
-  return seatCount * perSeat + (mode === "compare" ? 0 : 1);
+  const writing = mode === "combine" || mode === "debate" ? 1 : 0;
+  return seatCount * perSeat + writing + (research ? 1 : 0);
 }
 
 const newCall = (seat) => ({ seat, status: "waiting", text: "", error: null, model: null, usage: null, ms: null, truncated: false });
@@ -23,7 +24,7 @@ const newCall = (seat) => ({ seat, status: "waiting", text: "", error: null, mod
 export function createTurn({ id, question, mode, research, seats, writer = 0, now = Date.now() }) {
   return {
     id, question, mode, seats, writer, createdAt: now,
-    research: research ? { status: "waiting", sources: [], warnings: [], error: null } : null,
+    research: research ? { status: "waiting", plan: null, sources: [], warnings: [], error: null } : null,
     answers: seats.map((_, i) => newCall(i)),
     critiques: [],
     final: null,
@@ -62,7 +63,7 @@ export class Orchestrator {
   }
 
   async runTurn(turn, earlierTurns, signal) {
-    if (turn.research) await this.runResearch(turn, signal);
+    if (turn.research) await this.runResearch(turn, earlierTurns, signal);
     if (signal?.aborted) return this.#stop(turn);
 
     await Promise.all(turn.answers.map((call) => this.runAnswer(turn, call, earlierTurns, signal)));
@@ -86,14 +87,26 @@ export class Orchestrator {
     this.onChange(turn);
   }
 
-  async runResearch(turn, signal) {
+  // If planning fails, the server falls back to the question's own keywords.
+  async planSearch(turn, earlierTurns, signal) {
+    const seat = turn.seats[turn.writer];
+    const call = newCall(turn.writer);
+    const messages = searchMessages({ question: turn.question, history: historyMessages(earlierTurns.slice(-2), seat.ref) });
+    await this.#run(turn, call, "search", messages, signal);
+    return call.status === "done" ? readPlan(call.text) : null;
+  }
+
+  async runResearch(turn, earlierTurns, signal) {
     Object.assign(turn.research, { status: "running", error: null });
     this.onChange(turn);
     try {
-      const { sources, warnings } = await this.search(turn.question, signal);
+      const plan = await this.planSearch(turn, earlierTurns, signal);
+      turn.research.plan = plan === "none" ? null : plan;
+      const { sources, warnings } = plan === "none" ? { sources: [], warnings: [] } : await this.search({ question: turn.question, plan }, signal);
       Object.assign(turn.research, { status: "done", sources, warnings });
     } catch (error) {
-      Object.assign(turn.research, { status: "error", error: { code: error.code || "unknown", message: error.message } });
+      const why = signal?.aborted ? { code: "stopped", message: "Stopped before any sources were found." } : { code: error.code || "unknown", message: error.message };
+      Object.assign(turn.research, { status: "error", error: why });
     }
     this.onChange(turn);
   }

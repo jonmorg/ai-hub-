@@ -10,7 +10,7 @@ function setup(mode, { behave = () => "ok", research = false, search, writer = 0
   const ledger = [];
   const orchestrator = new Orchestrator({
     ask: async ({ model, messages, signal, onText }) => {
-      const stage = messages[0].content.startsWith("You are reviewing") ? "critique" : messages[0].content.startsWith("You write the final") ? "final" : "answer";
+      const stage = messages[0].content.startsWith("You plan searches") ? "search" : messages[0].content.startsWith("You are reviewing") ? "critique" : messages[0].content.startsWith("You write the final") ? "final" : "answer";
       asked.push({ model, stage, messages });
       await new Promise((r) => setTimeout(r, 2));
       if (signal?.aborted) throw fail("stopped");
@@ -34,7 +34,35 @@ test("each mode uses exactly the number of requests it promised", async () => {
     assert.deepEqual(stages(asked), expected, mode);
     assert.equal(asked.length, planRequests(mode, turn.seats.length), mode);
     assert.equal(ledger.length, asked.length, "every request is counted");
+
+    const researched = setup(mode, { research: true });
+    await researched.orchestrator.runTurn(researched.turn, []);
+    assert.equal(researched.asked.length, planRequests(mode, researched.turn.seats.length, true), `${mode} with research`);
+    assert.equal(researched.ledger.length, researched.asked.length);
   }
+});
+
+test("a model plans the search, using the earlier chat; anything off-format is never searched for", async () => {
+  const run = async (reply, earlier = []) => {
+    const searches = [];
+    const search = async (request) => { searches.push(request); return { sources: [], warnings: [] }; };
+    const it = setup("compare", { research: true, search, behave: (m, stage) => (stage === "search" ? reply : "ok") });
+    await it.orchestrator.runTurn(it.turn, earlier);
+    assert.ok(it.turn.answers.every((a) => a.status === "done"));
+    return { searches, ...it };
+  };
+  const first = setup("ask", { behave: () => "Heat pumps work in winter." });
+  await first.orchestrator.runTurn(first.turn, []);
+
+  const good = await run('WEB: "heat pump" running costs\n- TOPIC: **Heat pump**\nTOPIC: 2022 energy crisis\nGood luck!', [first.turn]);
+  assert.deepEqual(good.searches, [{ question: "Why?", plan: { query: "heat pump running costs", topics: ["Heat pump", "2022 energy crisis"] } }]);
+  assert.match(good.asked[0].messages.at(-1).content, /Heat pumps work in winter\./);
+
+  assert.deepEqual((await run("## Why the basics matter\n| Reason | Gain |")).searches, [{ question: "Why?", plan: null }]);
+  assert.deepEqual((await run(fail("rate_limited"))).searches, [{ question: "Why?", plan: null }]);
+  const none = await run("NONE");
+  assert.deepEqual(none.searches, []);
+  assert.equal(none.turn.research.status, "done");
 });
 
 test("models are asked at the same time", async () => {
@@ -99,12 +127,12 @@ test("sources reach every stage; a failed search is shown and models are told to
   const source = { n: 1, title: "Page", url: "https://e.org/p", excerpt: "Fact." };
   const good = setup("debate", { research: true, search: async () => ({ sources: [source], warnings: [] }) });
   await good.orchestrator.runTurn(good.turn, []);
-  assert.ok(good.asked.every((a) => a.messages.at(-1).content.includes("https://e.org/p")));
+  assert.ok(good.asked.filter((a) => a.stage !== "search").every((a) => a.messages.at(-1).content.includes("https://e.org/p")));
 
   const bad = setup("compare", { research: true, search: async () => { throw fail("search_down"); } });
   await bad.orchestrator.runTurn(bad.turn, []);
   assert.equal(bad.turn.research.status, "error");
-  assert.ok(bad.asked.every((a) => a.messages[0].content.includes("You were given no sources")));
+  assert.ok(bad.asked.filter((a) => a.stage !== "search").every((a) => a.messages[0].content.includes("You were given no sources")));
   assert.ok(bad.turn.answers.every((a) => a.status === "done"));
 });
 

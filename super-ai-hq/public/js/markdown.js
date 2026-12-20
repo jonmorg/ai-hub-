@@ -1,6 +1,8 @@
 // A small, safe Markdown renderer. Model output is untrusted, so all text is
 // escaped first and only a fixed set of tags is ever produced.
 
+import { replaceCitations } from "./citations.js";
+
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (url) => (/^https?:\/\/[^\s"'<>]+$/i.test(url) ? url : null);
 
@@ -10,10 +12,9 @@ function inline(raw, sources) {
   const link = (url, label) => `<a href="${url}" target="_blank" rel="noopener noreferrer nofollow">${label}</a>`;
 
   let text = raw.replace(/\u0000/g, "").replace(/(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/g, (_, __, code) => keep(`<code>${escapeHtml(code.trim())}</code>`));
-  text = escapeHtml(text);
+  text = escapeHtml(text).replace(/&lt;br\s*\/?&gt;/gi, "<br>"); // models use <br> inside tables
   text = text.replace(/!?\[([^\]\n]+)\]\((\S+?)(?:\s+&quot;.*?&quot;)?\)/g, (whole, label, url) => (safeUrl(url) ? keep(link(url, label)) : label));
-  text = text.replace(/\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g, (whole, list) => keep(list.split(",").map((part) => {
-    const n = Number(part);
+  text = replaceCitations(text, sources, (numbers) => keep(numbers.map((n) => {
     const source = sources.find((s) => s.n === n);
     return source && safeUrl(source.url)
       ? `<a class="cite" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer" aria-label="Source ${n}: ${escapeHtml(source.title)}">${n}</a>`

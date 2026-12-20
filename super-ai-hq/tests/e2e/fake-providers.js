@@ -22,6 +22,7 @@ const MODELS = [
 ];
 
 const BODY = {
+  search: () => "WEB: pilot experiment basics\nTOPIC: Pilot experiment\nTOPIC: Planning",
   answer: (name) => `**Test answer from ${name}.** Start with the goal, then work back to the first step.\n\n- It costs less to try than to plan for months.\n- The main risk is stopping after the first setback.\n\n| Option | Cost |\n| --- | --- |\n| Small trial | Low |\n| Full launch | High |\n\nThis holds in most cases [1], though not all [9].\n\n${"A longer passage so the card has to be shortened on a phone screen. ".repeat(14)}`,
   critique: (name) => `### Errors and weak reasoning\n- Test critique from ${name}: answer A treats a guess as a fact.\n\n### Strongest point\n- Answer B names the real risk.`,
   final: (name) => `## Answer\nTest final answer from ${name}. Run a small trial first [1].\n\n## Where the models disagreed\n- A wanted speed; B wanted proof.\n\n## Unsupported claims\n- "Costs less to try" had no source.\n\n## Still uncertain or missing\n- Your budget.`,
@@ -34,7 +35,7 @@ export const requests = []; // every model request the server really sent
 
 function plan(id, messages) {
   const system = messages[0].content;
-  const stage = /^You write the final/.test(system) ? "final" : /^You are reviewing/.test(system) ? "critique" : "answer";
+  const stage = /^You plan searches/.test(system) ? "search" : /^You write the final/.test(system) ? "final" : /^You are reviewing/.test(system) ? "critique" : "answer";
   const question = messages.at(-1).content;
   const command = [...question.matchAll(/\{([\w-]+):([\w-]+)\}/g)].find(([, who]) => id.includes(who))?.[2];
   requests.push({ id, stage, messages });

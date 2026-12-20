@@ -46,6 +46,7 @@ export function readEvent(event) {
       input: usage.prompt_tokens ?? usage.input_tokens ?? 0,
       output: usage.completion_tokens ?? usage.output_tokens ?? 0,
       cost: Number(usage.cost) || 0,
+      neurons: usage.neurons ?? null, // Cloudflare's unit; other providers don't send it
     },
     model: event.model || null,
     finish: choice?.finish_reason || null,

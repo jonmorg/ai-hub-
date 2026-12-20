@@ -43,7 +43,7 @@ export const api = {
   signOut: () => getJson("session", { method: "DELETE" }),
   catalog: () => getJson("catalog"),
   usage: () => getJson("usage"),
-  research: (question, signal) => getJson("research", { method: "POST", body: { question }, signal }),
+  research: (body, signal) => getJson("research", { method: "POST", body, signal }),
 };
 
 function streamError(error) {

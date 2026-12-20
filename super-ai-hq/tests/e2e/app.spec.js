@@ -108,9 +108,11 @@ test("at least two models are needed for a debate", async ({ page }) => {
 test("research shows real sources, links good citations and flags made-up ones", async ({ page }) => {
   await signIn(page);
   await page.getByRole("button", { name: /^Research: find/ }).click();
+  await expect(page.locator("#plan")).toContainText("Uses 8 free requests");
   await send(page, ask("What is a pilot experiment?"));
   await expect(final(page)).toHaveAttribute("data-status", "done", { timeout: 20_000 });
   await page.getByText("2 sources found").click();
+  await expect(page.getByText("Looked up: pilot experiment basics, Pilot experiment, Planning")).toBeVisible();
   await expect(page.getByRole("link", { name: "Pilot experiment", exact: true })).toHaveAttribute("href", "https://en.wikipedia.org/wiki/Pilot_experiment");
   await expect(final(page).locator("a.cite")).toHaveAttribute("href", "https://en.wikipedia.org/wiki/Pilot_experiment");
   await card(page, "GLM 5.3").getByRole("button", { name: "Show all" }).click();

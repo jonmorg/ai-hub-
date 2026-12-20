@@ -25,7 +25,19 @@ test("reads OpenAI-style and older Cloudflare streams, with usage", async (t) =>
   mockFetch(t, [[/chat/, () => sse({ response: "Hi " }, { response: "there" }, { response: "", usage: { prompt_tokens: 5, completion_tokens: 2 } }, "[DONE]")]]);
   const result = await ask();
   assert.equal(result.text, "Hi there");
-  assert.deepEqual(result.usage, { input: 5, output: 2, cost: 0 });
+  assert.deepEqual(result.usage, { input: 5, output: 2, cost: 0, neurons: null });
+});
+
+// Event shapes recorded from the live Cloudflare service on 2026-12-20.
+test("reads today's Cloudflare streams, including the real cost in neurons", async (t) => {
+  const event = (delta, finish_reason = null) => ({ object: "chat.completion.chunk", model: "@cf/openai/gpt-oss-120b", choices: [{ index: 0, delta, finish_reason }], usage: { prompt_tokens: 80, completion_tokens: 0, neurons: 2.5 } });
+  mockFetch(t, [[/chat/, () => sse(
+    event({ role: "assistant", content: "" }), event({ reasoning: "Need", reasoning_content: "Need" }), event({ content: "Can" }), event({ content: "berra." }), event({}, "stop"),
+    { response: "", usage: { prompt_tokens: 80, completion_tokens: 17, total_tokens: 97, neurons: 3.7 } }, "[DONE]",
+  )]]);
+  const result = await ask();
+  assert.equal(result.text, "Canberra.");
+  assert.deepEqual(result.usage, { input: 80, output: 17, cost: 0, neurons: 3.7 });
 });
 
 test("private reasoning is removed", () => {

@@ -66,16 +66,18 @@ export const store = {
 };
 
 const isText = (v) => typeof v === "string";
+const isSource = (s) => s && Number.isInteger(s.n) && isText(s.title) && /^https?:\/\//.test(s.url);
 const isCall = (c) => c && Number.isInteger(c.seat) && isText(c.status) && isText(c.text);
 const isTurn = (t) => t && isText(t.id) && isText(t.question) && isText(t.mode) && Array.isArray(t.seats) &&
   t.seats.every((s) => s && isText(s.ref) && isText(s.modelName)) &&
   [t.answers, t.critiques].every((list) => Array.isArray(list) && list.every((c) => isCall(c) && t.seats[c.seat])) &&
   (t.final === null || (isCall(t.final) && t.seats[t.final.seat] && Array.isArray(t.final.basedOn) && Array.isArray(t.final.missing))) &&
-  (t.research === null || (t.research && Array.isArray(t.research.sources) && Array.isArray(t.research.warnings)));
+  (t.research === null || (t.research && Array.isArray(t.research.sources) && t.research.sources.every(isSource) && Array.isArray(t.research.warnings) &&
+    (t.research.plan == null || (isText(t.research.plan.query) && Array.isArray(t.research.plan.topics)))));
 
 const CHECKS = {
   conversations: (c) => isText(c.title) && Number.isFinite(c.updatedAt) && Array.isArray(c.turns) && c.turns.every(isTurn),
-  saved: (s) => isText(s.question) && isText(s.text) && isText(s.by) && Number.isFinite(s.createdAt) && Array.isArray(s.sources),
+  saved: (s) => isText(s.question) && isText(s.text) && isText(s.by) && Number.isFinite(s.createdAt) && Array.isArray(s.sources) && s.sources.every(isSource),
   usage: (u) => Number.isFinite(u.ts) && isText(u.day) && isText(u.provider) && isText(u.modelName),
 };
 

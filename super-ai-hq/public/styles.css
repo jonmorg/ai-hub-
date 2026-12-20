@@ -140,6 +140,7 @@ label > span { font-size: .85rem; font-weight: 600; }
 .sources summary::-webkit-details-marker { display: none; }
 .sources summary::after { content: "Show"; margin-left: auto; color: var(--accent); font-size: .9rem; }
 .sources[open] summary::after { content: "Hide"; }
+.sources .fine { margin-bottom: 12px; }
 .sources ol { display: grid; gap: 10px; margin: 0 0 14px; padding-left: 1.6rem; overflow-wrap: anywhere; }
 .sources small { display: block; color: var(--muted); }
 

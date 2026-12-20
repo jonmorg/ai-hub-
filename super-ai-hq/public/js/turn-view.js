@@ -204,11 +204,12 @@ export class TurnView {
     if (!research || research === this.sourcesDrawn?.ref && research.status === this.sourcesDrawn.status) return;
     this.sourcesDrawn = { ref: research, status: research.status };
     const notes = research.warnings.map((w) => h("p", { class: "caution" }, w));
-    if (research.status === "error") return this.sourceSlot.replaceChildren(h("p", { class: "problem" }, `${research.error.message} Models answered without sources.`));
+    if (research.status === "error") return this.sourceSlot.replaceChildren(h("p", { class: "problem" }, ["stopped", "interrupted"].includes(research.error.code) ? research.error.message : `${research.error.message} Models answered without sources.`));
     if (research.status !== "done") return this.sourceSlot.replaceChildren(h("p", { class: "progress" }, "Searching for sources"));
-    if (!research.sources.length) return this.sourceSlot.replaceChildren(...notes, h("p", { class: "caution" }, "The search found nothing useful, so models answered without sources."));
+    if (!research.sources.length) return this.sourceSlot.replaceChildren(...notes, h("p", { class: "caution" }, "No useful sources were found, so models answered without them."));
     this.sourceSlot.replaceChildren(...notes, h("details", { class: "sources" },
       h("summary", {}, `${research.sources.length} sources found`),
+      research.plan && h("p", { class: "fine" }, `Looked up: ${[...new Set([research.plan.query, ...research.plan.topics].filter(Boolean))].join(", ")}`),
       h("ol", {}, research.sources.map((s) => h("li", {},
         h("a", { href: /^https?:\/\//.test(s.url) ? s.url : null, target: "_blank", rel: "noopener noreferrer" }, s.title),
         h("small", {}, [s.engine, s.date].filter(Boolean).join(" · ")))))));

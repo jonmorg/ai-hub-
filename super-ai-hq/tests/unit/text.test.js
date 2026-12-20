@@ -48,6 +48,28 @@ test("real citations link to the source and fake ones are flagged", () => {
   assert.match(html, /<span class="cite cite-bad"[^>]*>2\?<\/span>/, "unsafe address");
 });
 
+test("every citation style models use is recognized", () => {
+  const sources = [1, 2, 3].map((n) => ({ n, title: `S${n}`, url: `https://e.org/${n}` }));
+  for (const [text, cited, invalid] of [
+    ["TCO includes fuel【2】.", [2], []], ["Loss【1†L3-L9】 and【9】", [1], [9]], ["Irrelevant [1–3].", [1, 2, 3], []],
+    ["Both [1, 3]", [1, 3], []], ["Invented [2-4]", [2, 3], [4]], ["Code `a[1]` only", [], []],
+  ]) {
+    const result = checkCitations(text, sources);
+    assert.deepEqual([result.cited, result.invalid], [cited, invalid], text);
+    const html = md(text, sources);
+    assert.equal((html.match(/class="cite"/g) || []).length, cited.length, html);
+    assert.equal((html.match(/cite-bad/g) || []).length, invalid.length, html);
+  }
+  assert.equal(citationWarning("Rate it on a scale [1-10].", [], false), null);
+  assert.match(citationWarning("As shown【2】.", [], false), /no search was run/);
+});
+
+test("line breaks in tables render, but stay literal in code", () => {
+  assert.match(md("| A | B |\n|---|---|\n| one<br>two | x<BR/>y |"), /<td>one<br>two<\/td><td>x<br>y<\/td>/);
+  assert.match(md("Use `<br>`"), /&lt;br&gt;/);
+  assert.doesNotMatch(md("<br onclick=alert(1)>"), /<br/);
+});
+
 test("citation checks catch invented numbers and links", () => {
   assert.deepEqual(checkCitations("A [1, 9] `arr[3]` https://www.e.org/a?x=1&y=2 https://made.up/page.", sources), { cited: [1], invalid: [9], unverifiedLinks: ["made.up/page"] });
   assert.equal(citationWarning("All good [1].", sources, true), null);

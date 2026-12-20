@@ -14,7 +14,9 @@ export function summarizeUsage(entries, models, day = utcDay()) {
     if (entry.day === day) {
       today[entry.provider] = (today[entry.provider] || 0) + 1;
       const rate = rates.get(entry.ref);
-      if (rate) neurons += ((entry.input || 0) * rate[0] + (entry.output || 0) * rate[1]) / 1e6;
+      // Use the real figure when Cloudflare sent one; otherwise estimate from tokens.
+      if (entry.neurons != null) neurons += entry.neurons;
+      else if (rate) neurons += ((entry.input || 0) * rate[0] + (entry.output || 0) * rate[1]) / 1e6;
     }
     const key = entry.ref || entry.modelName;
     const row = byModel.get(key) || { name: entry.modelName, requests: 0, failed: 0, tokens: 0 };

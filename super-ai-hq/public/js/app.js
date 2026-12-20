@@ -11,7 +11,8 @@ const settings = loadSettings();
 const state = {
   catalog: null, view: "chat", conversation: null, views: new Map(),
   run: null, // { controller } while models are working
-  saved: new Set(), draft: "", options: false, libraryTab: "chats", filter: "",
+  saved: new Set(), proven: new Set(), // saved answers; providers that have really answered
+  draft: "", options: false, libraryTab: "chats", filter: "",
 };
 const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const persistSettings = () => saveSettings(settings);
@@ -63,10 +64,11 @@ function forgetConversation() {
 }
 
 function logRequest({ call, stage, seat }) {
+  if (call.status === "done") state.proven.add(seat.provider);
   store.put("usage", {
     id: newId(), ts: Date.now(), day: utcDay(), provider: seat.provider, ref: seat.ref, modelName: seat.modelName, stage,
     ok: call.status === "done", code: call.error?.code || null,
-    input: call.usage?.input ?? null, output: call.usage?.output ?? null, cost: call.usage?.cost || 0, ms: call.ms ?? null,
+    input: call.usage?.input ?? null, output: call.usage?.output ?? null, cost: call.usage?.cost || 0, neurons: call.usage?.neurons ?? null, ms: call.ms ?? null,
   }).catch(() => {});
 }
 
@@ -308,7 +310,8 @@ function plannedRequests() {
   const add = (provider, n) => { counts[provider] = (counts[provider] || 0) + n; };
   for (const seat of seats) add(seat.provider, settings.mode === "debate" ? 2 : 1);
   if (seats.length && ["combine", "debate"].includes(settings.mode)) add(seats[writerSeat(seats)].provider, 1);
-  return { seats, counts, total: seats.length ? planRequests(settings.mode, seats.length) : 0 };
+  if (seats.length && settings.research) add(seats[writerSeat(seats)].provider, 1);
+  return { seats, counts, total: seats.length ? planRequests(settings.mode, seats.length, settings.research) : 0 };
 }
 
 function drawPlan() {
@@ -379,7 +382,7 @@ function teamView() {
         seated.map((d) => h("option", { value: d.id, selected: d.id === settings.writer }, `${d.short}: ${seatFor(d.id).modelName}`))),
       h("small", { class: "muted" }, "If that model is not taking part, the first one that is writes it.")),
     h("h2", {}, "Connections"),
-    h("ul", { class: "list" }, catalog.providers.map((p) => row(p.label, PROVIDER_STATE[p.state], p.message || `${p.modelCount} free models available.`))),
+    h("ul", { class: "list" }, catalog.providers.map((p) => row(p.label, PROVIDER_STATE[p.state === "configured" && state.proven.has(p.id) ? "connected" : p.state], p.message || `${p.modelCount} free models available.`))),
     h("h2", {}, "Research sources"),
     h("ul", { class: "list" }, catalog.search.map((s) => row(s.label, s.configured ? ["On", "ok"] : ["Not connected", "off"], SEARCH_NOTE[s.id] || ""))),
     h("button", {
@@ -493,7 +496,7 @@ async function usageView() {
       ? meter("OpenRouter", `${live.used} of ${live.limit} free requests`, "Live count from OpenRouter. Resets at midnight UTC.", [live.used, live.limit])
       : meter("OpenRouter", off("openrouter") ? "Not connected" : count("openrouter"), off("openrouter") ? "Add a free OpenRouter key to use it." : "Counted on this device. OpenRouter did not report a limit."),
     off("workers-ai") ? meter("Cloudflare AI", "Not connected", "Comes with Cloudflare once the app is deployed there.")
-      : meter("Cloudflare AI", `about ${formatNumber(neurons)} of 10,000 units`, `${count("workers-ai")}. Estimated from this device only; Cloudflare's dashboard has the exact figure.`, [neurons, 10_000]),
+      : meter("Cloudflare AI", `${formatNumber(neurons)} of 10,000 units`, `${count("workers-ai")}. Reported by Cloudflare for this device. Other devices and apps on your account share the same allowance.`, [neurons, 10_000]),
     meter("Google Gemini", off("gemini") ? "Not connected" : count("gemini"), off("gemini") ? "Optional. Add a free Google AI Studio key to use it." : "Counted on this device. Google AI Studio shows your exact limit."),
     h("p", { class: cost > 0 ? "problem" : "fine" }, cost > 0
       ? `Providers reported charges of $${cost.toFixed(4)}. This app should only use free models, so check your provider accounts.`
@@ -635,6 +638,7 @@ async function loadCatalog() {
 
 async function loadSaved() {
   state.saved = new Set((await store.all("saved")).map((s) => s.id));
+  state.proven = new Set((await store.all("usage")).filter((u) => u.ok).map((u) => u.provider));
 }
 
 async function start() {
