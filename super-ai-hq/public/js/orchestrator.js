@@ -142,6 +142,7 @@ export class Orchestrator {
   async retry(turn, kind, call, earlierTurns, signal) {
     if (kind === "final") return this.runFinal(turn, signal);
     const ok = kind === "critique" ? await this.runCritique(turn, call, signal) : await this.runAnswer(turn, call, earlierTurns, signal);
+    if (usable(turn.answers).length > 1) turn.notice = null;
     if (ok && turn.final?.status === "done") { turn.final.stale = true; this.onChange(turn); }
   }
 }

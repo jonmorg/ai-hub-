@@ -78,8 +78,8 @@ export function renderMarkdown(source, sources = [], depth = 0) {
     if (!line.trim()) { i++; continue; }
     const heading = line.match(HEADING);
     if (heading) {
-      const level = Math.min(heading[1].length + 2, 6); // the page already uses h1 and h2
-      out.push(`<h${level}>${inline(heading[2], sources)}</h${level}>`);
+      // One level for all: answers sit under an "Answers" heading, whatever level the model picked.
+      out.push(`<h4>${inline(heading[2], sources)}</h4>`);
       i++;
       continue;
     }

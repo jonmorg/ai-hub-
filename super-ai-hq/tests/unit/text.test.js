@@ -51,7 +51,7 @@ test("real citations link to the source and fake ones are flagged", () => {
 test("citation checks catch invented numbers and links", () => {
   assert.deepEqual(checkCitations("A [1, 9] `arr[3]` https://www.e.org/a?x=1&y=2 https://made.up/page.", sources), { cited: [1], invalid: [9], unverifiedLinks: ["made.up/page"] });
   assert.equal(citationWarning("All good [1].", sources, true), null);
-  assert.match(citationWarning("Says [4].", sources, true), /not one of the sources/);
+  assert.match(citationWarning("Says [4].", sources, true), /not among the sources/);
   assert.match(citationWarning("Says [1].", [], false), /no search was run/);
   assert.match(citationWarning("No citations.", sources, true), /Cites none/);
   assert.equal(citationWarning("Plain.", [], false), null);

@@ -22,7 +22,10 @@ export function citationWarning(text, sources, researched) {
   const parts = [];
   if (invalid.length) {
     const list = invalid.map((n) => `[${n}]`).join(", ");
-    parts.push(researched ? `Cites ${list}, which is not one of the sources found.` : `Uses citation ${list}, but no search was run.`);
+    const one = invalid.length === 1;
+    parts.push(researched
+      ? `Cites ${list}, which ${one ? "is" : "are"} not among the sources found.`
+      : `Uses ${one ? "citation" : "citations"} ${list}, but no search was run.`);
   }
   if (unverifiedLinks.length) parts.push("Contains links this app did not retrieve. Check them before trusting them.");
   if (researched && sources.length && !cited.length) parts.push("Cites none of the sources found.");
