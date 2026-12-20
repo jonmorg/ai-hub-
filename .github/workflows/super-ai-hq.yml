@@ -1,0 +1,47 @@
+name: Super AI HQ
+
+# Runs only when this app changes; the other projects in the repository are left alone.
+on:
+  push:
+    branches: [main]
+    paths: ["super-ai-hq/**", ".github/workflows/super-ai-hq.yml"]
+  pull_request:
+    paths: ["super-ai-hq/**", ".github/workflows/super-ai-hq.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: super-ai-hq-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: super-ai-hq
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm test
+      - name: Check that Cloudflare can build the server
+        run: npx --yes wrangler@4 pages functions build --outdir "$RUNNER_TEMP/worker"
+
+  browser:
+    name: iPhone Safari engine and desktop Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm ci
+        working-directory: super-ai-hq/tests/e2e
+      - run: npx playwright install --with-deps webkit
+        working-directory: super-ai-hq/tests/e2e
+      - run: npx playwright test --trace off
+        working-directory: super-ai-hq/tests/e2e
