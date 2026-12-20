@@ -1,0 +1,12 @@
+{
+  "name": "super-ai-hq",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Mobile-first command center that makes several AI models answer, debate and agree on one answer.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "dev": "npx --yes wrangler@4 pages dev --port 8788"
+  }
+}
