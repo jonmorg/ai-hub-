@@ -1,0 +1,5 @@
+# Local development only. Copy to ".dev.vars" (ignored by git) and fill in.
+ACCESS_CODE=choose-a-long-passphrase
+OPENROUTER_API_KEY=
+GEMINI_API_KEY=
+TAVILY_API_KEY=
