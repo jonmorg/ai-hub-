@@ -1,4 +1,4 @@
-// Runs the real app (public/ + functions/) with fake providers behind it.
+// Runs the real app (public/ + server/worker.js) with fake providers behind it.
 // Usage: node tests/e2e/server.js [port]
 
 import { createServer } from "node:http";
@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
-import { onRequest } from "../../functions/api/[[path]].js";
+import worker from "../../server/worker.js";
 import { fakeAI, requests, siteHeaders, startFakeProviders } from "./fake-providers.js";
 
 const port = Number(process.argv[2] || 8799);
@@ -26,7 +26,7 @@ createServer(async (req, res) => {
   if (url.pathname.startsWith("/api/")) {
     const hasBody = !["GET", "HEAD"].includes(req.method);
     const request = new Request(url, { method: req.method, headers: req.headers, body: hasBody ? Readable.toWeb(req) : undefined, duplex: "half" });
-    const response = await onRequest({ request, env });
+    const response = await worker.fetch(request, env);
     res.writeHead(response.status, Object.fromEntries(response.headers));
     if (!response.body) return res.end();
     const body = Readable.fromWeb(response.body);
