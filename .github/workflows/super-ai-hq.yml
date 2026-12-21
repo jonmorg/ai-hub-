@@ -29,7 +29,7 @@ jobs:
         with: { node-version: 24 }
       - run: npm test
       - name: Check that Cloudflare can build the server
-        run: npx --yes wrangler@4 pages functions build --outdir "$RUNNER_TEMP/worker"
+        run: npx --yes wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/worker"
 
   browser:
     name: iPhone Safari engine and desktop Chrome

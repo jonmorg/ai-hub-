@@ -7,6 +7,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test \"tests/unit/*.test.js\"",
-    "dev": "npx --yes wrangler@4 pages dev --port 8788"
+    "dev": "npx --yes wrangler@4 dev --port 8788",
+    "deploy": "npx --yes wrangler@4 deploy"
   }
 }

@@ -644,13 +644,13 @@ async function loadSaved() {
 async function start() {
   try {
     const session = await api.session();
-    if (session.setupProblem) return messageScreen("Almost ready", `${session.setupProblem} Set it in your Cloudflare Pages project under Settings, Variables and Secrets, then redeploy.`, retryButton());
+    if (session.setupProblem) return messageScreen("Almost ready", `${session.setupProblem} Set it in your Cloudflare Worker under Settings, Variables and Secrets, then redeploy.`, retryButton());
     if (!session.signedIn) return signInScreen();
     messageScreen("Super AI HQ", "Checking which models are connected…");
     await loadCatalog();
   } catch (error) {
     if (error.code === "signed_out") return signInScreen();
-    if (error.code === "no_backend") return messageScreen("Server not found", `${error.message} Open the app at its Cloudflare Pages address instead.`, retryButton());
+    if (error.code === "no_backend") return messageScreen("Server not found", `${error.message} Open the app at its workers.dev address instead.`, retryButton());
     if (!(error instanceof ApiError)) console.error(error);
     return messageScreen("Can't connect", "The app could not reach its server. Check your connection and try again.", retryButton());
   }

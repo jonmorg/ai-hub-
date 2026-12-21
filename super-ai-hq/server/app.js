@@ -1,4 +1,4 @@
-// The whole API. Pages Functions calls handle(); tests call it directly.
+// The whole API. server/worker.js calls handle(); tests call it directly.
 
 import { AppError, errorResponse, eventStream, json, readJson } from "./http.js";
 import { accessCodeProblem, isSignedIn, requireSameOrigin, signIn, signOutCookie } from "./auth.js";

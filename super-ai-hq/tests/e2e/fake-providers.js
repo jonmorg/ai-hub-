@@ -108,7 +108,7 @@ export function startFakeProviders(port) {
   }).listen(port, "127.0.0.1");
 }
 
-// Applies public/_headers the way Cloudflare Pages does, so tests run under the real security policy.
+// Applies public/_headers the way Cloudflare does, so tests run under the real security policy.
 export function siteHeaders(path) {
   const [, ...lines] = readFileSync(path, "utf8").split("\n");
   return Object.fromEntries(lines.filter((l) => l.includes(":")).map((l) => { const i = l.indexOf(":"); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));

@@ -47,24 +47,29 @@ The six departments are jobs, not brands. A department says **Connected** only w
 
 - **OpenRouter:** only models whose every price is zero are listed, only `:free` models can be called, and each request sets a maximum price of $0.
 - **Gemini and Cloudflare:** only models on a fixed free list can be called.
-- **Cloudflare plan:** on the Workers **Free** plan, requests stop at the daily limit. On the **Paid** plan Cloudflare bills past it, so set `WORKERS_AI = "off"` in `wrangler.toml`.
+- **Cloudflare plan:** on the Workers **Free** plan, requests stop at the daily limit. On the **Paid** plan Cloudflare bills past it, so set `WORKERS_AI = "off"` in `wrangler.toml` and deploy again.
 - **Google:** leave billing off on the Google project that owns the key.
 
 The app can't buy, post, email or trade anything. It only sends text to models and reads search results.
 
 ## Deploying
 
-Cloudflare Pages, connected to this GitHub repository:
+The app runs as one Cloudflare Worker named `super-ai-hq`: Cloudflare serves the files in `public/` directly, and only `/api` requests run code. From a computer, in this folder:
+
+```bash
+npm run deploy      # signs in to Cloudflare the first time
+```
+
+Then add `ACCESS_CODE` as a secret in the dashboard (Workers & Pages → super-ai-hq → Settings → Variables and Secrets). Secrets stay in place when you deploy again.
+
+**Deploy on every push (optional):** in the Worker, open Settings → Build → Connect, choose this repository and set:
 
 | Setting | Value |
 | --- | --- |
-| Project name | `super-ai-hq` |
-| Production branch | `main` |
-| Build command | `exit 0` |
-| Build output directory | `public` |
+| Branch | `main` |
+| Build command | leave empty |
+| Deploy command | `npx wrangler deploy` |
 | Root directory | `super-ai-hq` |
-
-Add `ACCESS_CODE` as a secret under Settings → Variables and Secrets, then redeploy. Every later push to `main` deploys by itself.
 
 ## Privacy
 
@@ -96,8 +101,7 @@ No framework, no build step and no runtime dependencies.
 public/       The app: plain HTML, CSS and JavaScript
   js/orchestrator.js   The workflow: search, answers, critiques, final answer
   js/prompts.js        Every instruction the models receive
-functions/    Cloudflare's entry point for /api
-server/       Sign-in, model providers, departments, search
+server/       Sign-in, model providers, departments, search; worker.js is the entry point
 tests/        unit/ (Node) and e2e/ (browser)
 ```
 
